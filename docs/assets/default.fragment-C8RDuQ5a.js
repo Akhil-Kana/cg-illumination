@@ -1,4 +1,4 @@
-import{j as e}from"./index-DG4Q--NV.js";import{a as t,i as ee,n as te,r as ne,t as re}from"./logDepthDeclaration-B01S_Ijt.js";import{t as ie}from"./helperFunctions-CSHiHKS4.js";var n=`objectIdFunctions`,r=`fn encodeObjectId(objectId: f32)->vec4f {
+import{j as e}from"./index-sWI5BaR5.js";import{a as t,i as ee,n as te,r as ne,t as re}from"./logDepthDeclaration-7PQgQsAQ.js";import{t as ie}from"./helperFunctions-BRPY87vM.js";var n=`objectIdFunctions`,r=`fn encodeObjectId(objectId: f32)->vec4f {
 #ifdef PREPASS_OBJECT_ID_R8
 return vec4f(objectId/255.0,0.0,0.0,1.0);
 #else
