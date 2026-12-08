@@ -7,7 +7,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
-
+import { createD20 } from './d20';
 const BASE_URL = import.meta.env.BASE_URL || '/';
 
 class Renderer {
@@ -109,7 +109,18 @@ class Renderer {
         box.material = materials['illum_' + this.shading_alg];
         current_scene.models.push(box);
 
-
+        let d20_texture = new Texture(BASE_URL + 'textures/d20.png', scene);
+        let d20 = createD20('d20', scene, 0.6);
+        d20.position = new Vector3(3.0, 0.6, 2.0);
+        d20.metadata = {
+            mat_color: new Color3(1.0, 1.0, 1.0),
+            mat_texture: d20_texture,
+            mat_specular: new Color3(0.6, 0.6, 0.6),
+            mat_shininess: 32,
+            texture_scale: new Vector2(1.0, 1.0)
+        }
+        d20.material = materials['illum_' + this.shading_alg];
+        current_scene.models.push(d20);
         // Animation function - called before each frame gets rendered
         scene.onBeforeRenderObservable.add(() => {
             // update models and lights here (if needed)

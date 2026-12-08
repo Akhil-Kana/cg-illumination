@@ -26,10 +26,12 @@ out vec4 FragColor;
 void main() {
     vec3 N = normalize(model_normal);
     vec3 V = normalize(camera_position - model_position);
-    vec3 model_color = mat_color * texture(mat_texture, model_vc).rgb;
+    vec3 model_color = mat_color * texture(mat_texture, model_uv).rgb;
     vec3 diffuse_illum = vec3(0.0);
     vec3 specular_illum = vec3(0.0);
-
+    vec3 ambient_illum;
+    vec3 diffuse;
+    vec3 specular;
     for (int i = 0; i < num_lights && i < 8; i++){
         vec3 L = normalize(light_positions[i] - model_position);
         float diffuse_factor = max(dot(N, L), 0.0);
@@ -41,11 +43,11 @@ void main() {
             specular_illum += light_colors[i] * specular_factor;
         }
         
-        vec3 ambient_illum = ambient * model_color;
-        vec3 diffuse = diffuse_illum * model_color;
-        vec3 specular = specular_illum * mat_specular;
+        ambient_illum = ambient * model_color;
+        diffuse = diffuse_illum * model_color;
+        specular = specular_illum * mat_specular;
     }
 
     // Color
-    FragColor = vec4(ambient_illum * + diffuse + specular, 1.0);
+    FragColor = vec4(ambient_illum + diffuse + specular, 1.0);
 }

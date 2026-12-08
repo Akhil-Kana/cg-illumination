@@ -38,7 +38,7 @@ void main() {
 
         if (diffuse_factor > 0.0){
             vec3 R = reflect(-L, N);
-            float specular_factor = pow(mat(dot(R, V), 0.0), mat_shininess);
+            float specular_factor = pow(max(dot(R, V), 0.0), mat_shininess);
             specular_illum += light_colors[i] * specular_factor;
         }
     }
@@ -48,5 +48,5 @@ void main() {
     vec3 specular = specular_illum * mat_specular;
 
     // Color
-    FragColor = vec4(mat_color * texture(mat_texture, model_uv).rgb, 1.0);
+    FragColor = vec4(ambient_illum + diffuse + specular, 1.0);
 }

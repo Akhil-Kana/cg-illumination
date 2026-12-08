@@ -35,9 +35,9 @@ void main() {
     float down_height = texture(heightmap, uv - vec2(0.0, text.y)).r * height_scalar;
     float up_height = texture(heightmap, uv + vec2(0.0, text.y)).r * height_scalar;
 
-    float height_dx = (right_height - left_height) / (2.0 * text.x);
-    float height_dz = (up_height - down_height) / (2.0 * text.y); 
-
+    float height_dx = (right_height - left_height) / (2.0 * text.x * ground_size.x);
+    float height_dz = (up_height - down_height) / (2.0 * text.y * ground_size.y);
+    
     // Get initial position of vertex (prior to height displacement)
     vec3 local_normal = normalize(vec3(-height_dx, 1.0, -height_dz));
     vec4 world_pos = world * vec4(displaced_position, 1.0);
