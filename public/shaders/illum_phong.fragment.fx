@@ -44,6 +44,7 @@ void main() {
         vec3 ambient_illum = ambient * model_color;
         vec3 diffuse = diffuse_illum * model_color;
         vec3 specular = specular_illum * mat_specular;
+    }
 
     // Color
     FragColor = vec4(ambient_illum * + diffuse + specular, 1.0);
