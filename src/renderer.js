@@ -9,23 +9,16 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createD20 } from './d20';
 const BASE_URL = import.meta.env.BASE_URL || '/';
+const MAX_LIGHTS = 8;
 
 class Renderer {
     constructor(canvas, engine, material_callback, ground_mesh_callback) {
         this.canvas = canvas;
         this.engine = engine;
         this.scenes = [
-            {
-                scene: new Scene(this.engine),
-                background_color: new Color4(0.1, 0.1, 0.1, 1.0),
-                materials: null,
-                ground_subdivisions: [50, 50],
-                ground_mesh: null,
-                camera: null,
-                ambient: new Color3(0.2, 0.2, 0.2),
-                lights: [],
-                models: []
-            }
+            this.makeSceneEntry(new Color4(0.10, 0.10, 0.10, 1.0), new Color3(0.20, 0.20, 0.20)),
+            this.makeSceneEntry(new Color4(0.18, 0.08, 0.10, 1.0), new Color3(0.20, 0.12, 0.10)),
+            this.makeSceneEntry(new Color4(0.02, 0.02, 0.08, 1.0), new Color3(0.08, 0.08, 0.18))
         ];
         this.active_scene = 0;
         this.active_light = 0;
@@ -34,101 +27,211 @@ class Renderer {
         this.scenes.forEach((scene, idx) => {
             scene.materials = material_callback(scene.scene);
             scene.ground_mesh = ground_mesh_callback(scene.scene, scene.ground_subdivisions);
-            this['createScene'+ idx](idx);
+            this['createScene' + idx](idx);
         });
+
+        this.scenes[this.active_scene].camera.attachControl(this.canvas, true);
+        this.setupKeyboardControls();
     }
 
-    createScene0(scene_idx) {
-        let current_scene = this.scenes[scene_idx];
-        let scene = current_scene.scene;
-        let materials = current_scene.materials;
-        let ground_mesh = current_scene.ground_mesh;
+    makeSceneEntry(background_color, ambient) {
+        return {
+            scene: new Scene(this.engine),
+            background_color: background_color,
+            materials: null,
+            ground_subdivisions: [50, 50],
+            ground_mesh: null,
+            camera: null,
+            ambient: ambient,
+            lights: [],
+            models: []
+        };
+    }
+
+    initScene(scene_idx, camera_position, camera_target, ground_color) {
+        const cs = this.scenes[scene_idx];
+        const scene = cs.scene;
 
         // Set scene-wide / environment values
-        scene.clearColor = current_scene.background_color;
-        scene.ambientColor = current_scene.ambient;
+        scene.clearColor = cs.background_color;
+        scene.ambientColor = cs.ambient;
         scene.useRightHandedSystem = true;
 
         // Create camera
-        current_scene.camera = new UniversalCamera('camera', new Vector3(0.0, 1.8, 10.0), scene);
-        current_scene.camera.setTarget(new Vector3(0.0, 1.8, 0.0));
-        current_scene.camera.upVector = new Vector3(0.0, 1.0, 0.0);
-        current_scene.camera.attachControl(this.canvas, true);
-        current_scene.camera.fov = 35.0 * (Math.PI / 180);
-        current_scene.camera.minZ = 0.1;
-        current_scene.camera.maxZ = 100.0;
+        cs.camera = new UniversalCamera('camera', camera_position, scene);
+        cs.camera.setTarget(camera_target);
+        cs.camera.upVector = new Vector3(0.0, 1.0, 0.0);
+        cs.camera.fov = 35.0 * (Math.PI / 180);
+        cs.camera.minZ = 0.1;
+        cs.camera.maxZ = 100.0;
 
-        // Create point light sources
-        let light0 = new PointLight('light0', new Vector3(1.0, 1.0, 5.0), scene);
-        light0.diffuse = new Color3(1.0, 1.0, 1.0);
-        light0.specular = new Color3(1.0, 1.0, 1.0);
-        current_scene.lights.push(light0);
-
-        let light1 = new PointLight('light1', new Vector3(0.0, 3.0, 0.0), scene);
-        light1.diffuse = new Color3(1.0, 1.0, 1.0);
-        light1.specular = new Color3(1.0, 1.0, 1.0);
-        current_scene.lights.push(light1);
+        const textures = {
+            white: RawTexture.CreateRGBTexture(new Uint8Array([255, 255, 255]), 1, 1, scene),
+            d20: new Texture(BASE_URL + 'textures/d20.png', scene)
+        };
 
         // Create ground mesh
-        let white_texture = RawTexture.CreateRGBTexture(new Uint8Array([255, 255, 255]), 1, 1, scene);
-        let ground_heightmap = new Texture(BASE_URL + 'heightmaps/default.png', scene);
-        ground_mesh.scaling = new Vector3(20.0, 1.0, 20.0);
-        ground_mesh.metadata = {
-            mat_color: new Color3(0.10, 0.65, 0.15),
-            mat_texture: white_texture,
+        cs.ground_mesh.scaling = new Vector3(20.0, 1.0, 20.0);
+        cs.ground_mesh.metadata = {
+            mat_color: ground_color,
+            mat_texture: textures.white,
             mat_specular: new Color3(0.0, 0.0, 0.0),
             mat_shininess: 1,
             texture_scale: new Vector2(1.0, 1.0),
             height_scalar: 1.0,
-            heightmap: ground_heightmap
-        }
-        ground_mesh.material = materials['ground_' + this.shading_alg];
-        
-        // Create other models
-        let sphere = CreateSphere('sphere', {segments: 32}, scene);
-        sphere.position = new Vector3(1.0, 0.5, 3.0);
-        sphere.metadata = {
-            mat_color: new Color3(0.10, 0.35, 0.88),
-            mat_texture: white_texture,
-            mat_specular: new Color3(0.8, 0.8, 0.8),
-            mat_shininess: 16,
-            texture_scale: new Vector2(1.0, 1.0)
-        }
-        sphere.material = materials['illum_' + this.shading_alg];
-        current_scene.models.push(sphere);
+            heightmap: new Texture(BASE_URL + 'heightmaps/default.png', scene)
+        };
+        cs.ground_mesh.material = cs.materials['ground_' + this.shading_alg];
 
-        let box = CreateBox('box', {width: 2, height: 1, depth: 1}, scene);
-        box.position = new Vector3(-1.0, 0.5, 2.0);
-        box.metadata = {
-            mat_color: new Color3(0.75, 0.15, 0.05),
-            mat_texture: white_texture,
-            mat_specular: new Color3(0.4, 0.4, 0.4),
-            mat_shininess: 4,
-            texture_scale: new Vector2(1.0, 1.0)
-        }
-        box.material = materials['illum_' + this.shading_alg];
-        current_scene.models.push(box);
-
-        let d20_texture = new Texture(BASE_URL + 'textures/d20.png', scene);
-        let d20 = createD20('d20', scene, 0.6);
-        d20.position = new Vector3(3.0, 0.6, 2.0);
-        d20.metadata = {
-            mat_color: new Color3(1.0, 1.0, 1.0),
-            mat_texture: d20_texture,
-            mat_specular: new Color3(0.6, 0.6, 0.6),
-            mat_shininess: 32,
-            texture_scale: new Vector2(1.0, 1.0)
-        }
-        d20.material = materials['illum_' + this.shading_alg];
-        current_scene.models.push(d20);
         // Animation function - called before each frame gets rendered
         scene.onBeforeRenderObservable.add(() => {
             // update models and lights here (if needed)
             // ...
 
             // update uniforms in shader programs
-            this.updateShaderUniforms(scene_idx, materials['illum_' + this.shading_alg]);
-            this.updateShaderUniforms(scene_idx, materials['ground_' + this.shading_alg]);
+            this.updateShaderUniforms(scene_idx, cs.materials['illum_' + this.shading_alg]);
+            this.updateShaderUniforms(scene_idx, cs.materials['ground_' + this.shading_alg]);
+        });
+
+        return textures;
+    }
+
+    addModel(scene_idx, mesh, opts) {
+        const cs = this.scenes[scene_idx];
+        mesh.position = opts.position;
+        mesh.scaling = opts.scaling || new Vector3(1.0, 1.0, 1.0);
+        mesh.metadata = {
+            mat_color: opts.color,
+            mat_texture: opts.texture,
+            mat_specular: opts.specular,
+            mat_shininess: opts.shininess,
+            texture_scale: opts.texture_scale || new Vector2(1.0, 1.0)
+        };
+        mesh.material = cs.materials['illum_' + this.shading_alg];
+        cs.models.push(mesh);
+        return mesh;
+    }
+
+    addLight(scene_idx, position, color = new Color3(1.0, 1.0, 1.0)) {
+        const current_scene = this.scenes[scene_idx];
+        if (current_scene.lights.length >= MAX_LIGHTS) {
+            return null;
+        }
+        const light = new PointLight('light' + current_scene.lights.length, position, current_scene.scene);
+        light.diffuse = color;
+        light.specular = color;
+        current_scene.lights.push(light);
+        return light;
+    }
+
+    createScene0(scene_idx) {
+        const scene = this.scenes[scene_idx].scene;
+        const tex = this.initScene(scene_idx, new Vector3(0.0, 1.8, 10.0), new Vector3(0.0, 1.8, 0.0),
+                                   new Color3(0.10, 0.65, 0.15));
+
+        // Create point light sources
+        this.addLight(scene_idx, new Vector3(1.0, 1.0, 5.0));
+        this.addLight(scene_idx, new Vector3(0.0, 3.0, 0.0));
+        this.addLight(scene_idx, new Vector3(-4.0, 2.0, 3.0), new Color3(1.0, 0.4, 0.3));
+        this.addLight(scene_idx, new Vector3(4.0, 2.0, -2.0), new Color3(0.3, 0.5, 1.0));
+
+        // Create other models
+        this.addModel(scene_idx, CreateSphere('sphere0', {segments: 32}, scene), {
+            position: new Vector3(1.0, 0.5, 3.0),
+            color: new Color3(0.10, 0.35, 0.88), texture: tex.white,
+            specular: new Color3(0.8, 0.8, 0.8), shininess: 16
+        });
+
+        this.addModel(scene_idx, CreateBox('box0', {width: 2, height: 1, depth: 1}, scene), {
+            position: new Vector3(-1.0, 0.5, 2.0),
+            color: new Color3(0.75, 0.15, 0.05), texture: tex.white,
+            specular: new Color3(0.4, 0.4, 0.4), shininess: 4
+        });
+
+        this.addModel(scene_idx, createD20('d20_0', scene, 0.6), {
+            position: new Vector3(3.0, 0.6, 2.0),
+            color: new Color3(1.0, 1.0, 1.0), texture: tex.d20,
+            specular: new Color3(0.6, 0.6, 0.6), shininess: 32
+        });
+
+        this.addModel(scene_idx, createD20('d20_1', scene, 0.6), {
+            position: new Vector3(-3.3, 0.4, 3.5),
+            scaling: new Vector3(1.4, 0.6, 1.0),
+            color: new Color3(1.0, 0.8, 0.2), texture: tex.d20,
+            specular: new Color3(0.6, 0.6, 0.6), shininess: 32
+        });
+    }
+
+    createScene1(scene_idx) {
+        const scene = this.scenes[scene_idx].scene;
+        const tex = this.initScene(scene_idx, new Vector3(0.0, 2.5, 9.0), new Vector3(0.0, 1.0, 0.0),
+                                   new Color3(0.75, 0.55, 0.30));
+
+        // Create point light sources
+        this.addLight(scene_idx, new Vector3(-5.0, 2.0, 3.0), new Color3(1.0, 0.5, 0.1));
+        this.addLight(scene_idx, new Vector3(5.0, 3.0, 2.0), new Color3(0.8, 0.2, 0.8));
+        this.addLight(scene_idx, new Vector3(0.0, 6.0, 6.0), new Color3(0.35, 0.35, 0.35));
+
+        // Create other models
+        this.addModel(scene_idx, CreateSphere('sphere1', {segments: 32}, scene), {
+            position: new Vector3(-2.5, 0.9, 2.0),
+            scaling: new Vector3(0.8, 1.8, 0.8),
+            color: new Color3(0.2, 0.8, 0.7), texture: tex.white,
+            specular: new Color3(0.9, 0.9, 0.9), shininess: 64
+        });
+
+        this.addModel(scene_idx, CreateBox('pillar1', {size: 1}, scene), {
+            position: new Vector3(0.0, 1.25, 1.0),
+            scaling: new Vector3(0.6, 2.5, 0.6),
+            color: new Color3(0.9, 0.85, 0.2), texture: tex.white,
+            specular: new Color3(0.3, 0.3, 0.3), shininess: 8
+        });
+
+        this.addModel(scene_idx, createD20('d20_2', scene, 0.6), {
+            position: new Vector3(2.5, 0.36, 3.0),
+            scaling: new Vector3(1.8, 0.6, 0.9),
+            color: new Color3(1.0, 1.0, 1.0), texture: tex.d20,
+            specular: new Color3(0.5, 0.5, 0.5), shininess: 32
+        });
+
+        this.addModel(scene_idx, createD20('d20_3', scene, 0.6), {
+            position: new Vector3(-0.8, 0.96, 4.5),
+            scaling: new Vector3(1.0, 1.6, 1.0),
+            color: new Color3(0.4, 0.6, 1.0), texture: tex.d20,
+            specular: new Color3(0.6, 0.6, 0.6), shininess: 32
+        });
+    }
+
+        createScene2(scene_idx) {
+        const scene = this.scenes[scene_idx].scene;
+        const tex = this.initScene(scene_idx, new Vector3(0.0, 3.0, 8.0), new Vector3(0.0, 0.8, 1.5),
+                                   new Color3(0.8, 0.8, 0.8));
+
+        // Create point light sources
+        this.addLight(scene_idx, new Vector3(-4.0, 2.0, 2.0), new Color3(1.0, 0.1, 0.1));
+        this.addLight(scene_idx, new Vector3(4.0, 2.0, 2.0), new Color3(0.1, 1.0, 0.1));
+        this.addLight(scene_idx, new Vector3(0.0, 2.0, -2.0), new Color3(0.2, 0.2, 1.0));
+        this.addLight(scene_idx, new Vector3(0.0, 4.0, 5.0), new Color3(0.6, 0.6, 0.2));
+        this.addLight(scene_idx, new Vector3(-2.0, 1.0, 5.0), new Color3(0.0, 0.5, 0.5));
+
+        // Create other models
+        this.addModel(scene_idx, CreateBox('platform2', {size: 1}, scene), {
+            position: new Vector3(0.0, 0.15, 1.5),
+            scaling: new Vector3(4.5, 0.3, 2.0),
+            color: new Color3(0.9, 0.9, 0.9), texture: tex.white,
+            specular: new Color3(0.6, 0.6, 0.6), shininess: 32
+        });
+
+        this.addModel(scene_idx, createD20('d20_4', scene, 0.7), {
+            position: new Vector3(-1.1, 0.99, 1.5),
+            color: new Color3(1.0, 1.0, 1.0), texture: tex.d20,
+            specular: new Color3(0.6, 0.6, 0.6), shininess: 32
+        });
+
+        this.addModel(scene_idx, createD20('d20_5', scene, 0.7), {
+            position: new Vector3(1.1, 0.99, 1.5),
+            color: new Color3(1.0, 0.5, 0.5), texture: tex.d20,
+            specular: new Color3(0.6, 0.6, 0.6), shininess: 32
         });
     }
 
@@ -136,10 +239,11 @@ class Renderer {
         let current_scene = this.scenes[scene_idx];
         shader.setVector3('camera_position', current_scene.camera.position);
         shader.setColor3('ambient', current_scene.scene.ambientColor);
-        shader.setInt('num_lights', current_scene.lights.length);
+        const lights = current_scene.lights.slice(0, MAX_LIGHTS);
+        shader.setInt('num_lights', lights.length);
         let light_positions = [];
         let light_colors = [];
-        current_scene.lights.forEach((light) => {
+        lights.forEach((light) => {
             light_positions.push(light.position.x, light.position.y, light.position.z);
             light_colors.push(light.diffuse);
         });
@@ -150,9 +254,12 @@ class Renderer {
     getActiveScene() {
         return this.scenes[this.active_scene].scene;
     }
-    
+
     setActiveScene(idx) {
+        this.scenes[this.active_scene].camera.detachControl(this.canvas);
         this.active_scene = idx;
+        this.active_light = 0;
+        this.scenes[idx].camera.attachControl(this.canvas, true);
     }
 
     setShadingAlgorithm(algorithm) {
@@ -177,8 +284,27 @@ class Renderer {
     }
 
     setActiveLight(idx) {
-        console.log(idx);
         this.active_light = idx;
+    }
+
+    setupKeyboardControls() {
+        const step = 0.1;
+        window.addEventListener('keydown', (event) => {
+            const scene = this.scenes[this.active_scene];
+            const light = scene.lights[this.active_light];
+            if (!light) return;
+
+            switch (event.key.toLowerCase()) {
+                case 'a': light.position.x -= step; break;
+                case 'd': light.position.x += step; break;
+                case 'f': light.position.y -= step; break;
+                case 'r': light.position.y += step; break;
+                case 'w': light.position.z -= step; break;
+                case 's': light.position.z += step; break;
+                default: return;
+            }
+            event.preventDefault();
+        });
     }
 }
 
