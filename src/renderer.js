@@ -67,7 +67,8 @@ class Renderer {
 
         const textures = {
             white: RawTexture.CreateRGBTexture(new Uint8Array([255, 255, 255]), 1, 1, scene),
-            d20: new Texture(BASE_URL + 'textures/d20.png', scene)
+            d20: new Texture(BASE_URL + 'textures/d20.png', scene),
+            silly_cat: new Texture(BASE_URL + 'textures/silly_cat.png', scene)
         };
 
         // Create ground mesh
@@ -232,6 +233,14 @@ class Renderer {
             position: new Vector3(1.1, 0.99, 1.5),
             color: new Color3(1.0, 0.5, 0.5), texture: tex.d20,
             specular: new Color3(0.6, 0.6, 0.6), shininess: 32
+        });
+
+        this.addModel(scene_idx, CreateBox('box2', {size: 1.5}, scene), {
+            position: new Vector3(0.0, 1.0, -0.5),
+            color: new Color3(1.0, 1.0, 1.0),
+            texture: tex.silly_cat,
+            specular: new Color3(0.6, 0.6, 0.6),
+            shininess: 32
         });
     }
 
