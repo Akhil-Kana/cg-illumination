@@ -244,6 +244,7 @@ class Renderer {
             shininess: 32
         });
 
+        //This is inside the silly_cat cube
         this.addModel(scene_idx, CreateBox('box2', {size: 1.45}, scene), {
             position: new Vector3(0.0, 1.0, -0.5),
             color: new Color3(1.0, 1.0, 1.0),
